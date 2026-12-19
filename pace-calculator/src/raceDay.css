@@ -1,0 +1,32 @@
+.tool-tabs { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.tool-tabs button { min-width: 0; padding: 4px 3px; }
+.race-card h2, .race-card h3 { margin: 0; color: #e8f0fe; }
+.race-card h2 { font-size: 27px; }
+.race-card h3 { font-size: 22px; }
+.race-topline { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.race-topline > span { color: #abc0d5; }
+.race-note { margin: 8px 0 14px; color: #abc0d5; font: 12px/1.5 "Space Mono", monospace; }
+.race-goal-control { grid-template-columns: 1fr 1fr; margin: 13px 0; }
+.race-pace-groups, .race-totals, .race-splits { margin-top: 19px; }
+.race-group-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.race-group-grid .time-field { grid-column: 1/-1; }
+.race-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.race-card .secondary-button { color: #bcd2e9; }
+.race-card button:disabled { opacity: .42; cursor: not-allowed; }
+.race-group-item { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.race-group-item > span { flex: 1; min-width: 112px; color: #abc0d5; }
+.race-group-item strong { color: #e8f0fe; margin-inline-start: 4px; }
+.race-totals { padding: 12px 0; border-block: 1px solid rgba(255,255,255,.1); }
+.race-delta, .race-error { color: #8deeba; font: 12px/1.5 "Space Mono", monospace; }
+.race-error { color: #ff9c90; }
+.race-lock { margin-top: 13px; }
+.race-split-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.race-split-list li + li { margin-top: 7px; }
+.race-split-button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 61px; padding: 9px 12px; border: 1px solid rgba(255,255,255,.1); border-radius: 11px; text-align: left; color: #ecf8ff; background: rgba(79,195,247,.075); cursor: pointer; }
+.race-split-button > span:last-child { text-align: right; }
+.race-split-button strong { display: block; font-size: 20px; }
+.race-split-button small { display: block; margin-top: 2px; font: 10px/1.4 "Space Mono", monospace; color: #acc1d6; }
+.race-split-editor { padding: 12px 4px 6px; }
+.race-context { margin: 0 0 16px; padding: 10px 11px; border-radius: 10px; background: rgba(79,195,247,.09); }
+.race-context p { margin: 0; }
+.race-context button { margin-top: 8px; }

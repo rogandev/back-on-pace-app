@@ -2,6 +2,10 @@
 
 React/Vite race pace tools with a Capacitor iOS wrapper. Both calculators run locally; Google Fonts requires a network connection, with system font fallbacks offline.
 
+## Race Day
+
+Set the race distance and a finish time or goal pace. The even plan includes the actual distance of the last partial mile; pace groups use inclusive split numbers (e.g. 1–5) and individual edits override a group. The projection updates while editing, and **Balance unedited miles** explicitly adjusts only splits without a group or override. Locking requires a finish within half a second of the goal and never slower than it; rounding is for display only. A locked plan is stored locally in this browser or iOS installation, not synced across devices. Tap a locked split to open Back on Pace with its pace as the current average default and the split target; the calculation still uses the locked overall finish time.
+
 ## Web development
 
 Use Node.js 24 LTS and npm:

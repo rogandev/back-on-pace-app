@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import "./App.css";
+import "./raceDay.css";
+import RaceDay from "./RaceDay";
 import { calculatePace, formatSeconds, generateSplits, KM_PER_MILE, parseTimeInput } from "./paceMath";
 
 import { RACE_PRESETS, matchingPresetKilometers } from "./distancePresets";
@@ -40,7 +42,7 @@ function Field({ label, hint, children }) {
   );
 }
 
-function TimeField({ label, hint, value, onChange, disabled = false, includeHours = false }) {
+function TimeField({ label, hint, value, onChange, disabled = false, includeHours = false, readOnly = false }) {
   const units = includeHours ? ["hours", "minutes", "seconds"] : ["minutes", "seconds"];
   const rawParts = value ? value.split(":") : [];
   const parts = includeHours && rawParts.length === 2
@@ -65,7 +67,7 @@ function TimeField({ label, hint, value, onChange, disabled = false, includeHour
             <label className="time-part" key={unit}>
               <span>{unit === "hours" ? "hr" : unit === "minutes" ? "min" : "sec"}</span>
               <CalculatorInput className="time-input" type="text" inputMode="numeric"
-                aria-label={`${label} ${unit}`} placeholder="00"
+                aria-label={`${label} ${unit}`} placeholder="00" readOnly={readOnly}
                 maxLength={unit === "seconds" || (includeHours && unit === "minutes") ? 2 : undefined}
                 value={parts[index] ?? ""} onChange={(event) => updatePart(index, event.target.value)} />
             </label>
@@ -88,8 +90,8 @@ function EmptyResult({ text }) {
   return <div className="empty-result"><span aria-hidden="true">⏱</span><p>{text}</p></div>;
 }
 
-function RecoveryCalculator() {
-  const [values, setValues] = useState(RECOVERY_DEFAULTS);
+function RecoveryCalculator({ raceSplit, onReturnToRace }) {
+  const [values, setValues] = useState(raceSplit?.values ?? RECOVERY_DEFAULTS);
   const [calculated, setCalculated] = useState(false);
 
   const update = (key, value) => {
@@ -98,7 +100,7 @@ function RecoveryCalculator() {
   };
 
   const distanceDone = Number(values.distanceDone);
-  const totalDistance = Number(values.totalDistance);
+  const totalDistance = raceSplit?.distance ?? Number(values.totalDistance);
   const currentPace = parseTimeInput(values.currentPace);
   const goalPace = parseTimeInput(values.goalPace);
   let result = null;
@@ -114,7 +116,7 @@ function RecoveryCalculator() {
       error = "Check your pace format.";
     } else {
       const timeSpentSeconds = distanceDone * currentPace;
-      const totalAllowedSeconds = totalDistance * goalPace;
+      const totalAllowedSeconds = raceSplit?.goalSeconds ?? totalDistance * goalPace;
       const timeRemainingSeconds = totalAllowedSeconds - timeSpentSeconds;
       if (timeRemainingSeconds <= 0) {
         error = "Not possible — you’ve already exceeded your goal time.";
@@ -127,11 +129,12 @@ function RecoveryCalculator() {
 
   return (
     <section className="calculator-card" aria-labelledby="page-title">
+      {raceSplit && <div className="race-context"><p className="race-note">{raceSplit.label} target: {raceSplit.values.goalPace}/mi · Locked finish goal {formatSeconds(raceSplit.goalSeconds)}. Replace the prefilled average with your actual watch pace if it differs.</p><button className="secondary-button" onClick={onReturnToRace}>Back to race plan</button></div>}
       <div className="two-column-fields">
         <Field label="Miles run so far"><CalculatorInput className="number-input" type="number" inputMode="decimal" min="0" step="0.01" value={values.distanceDone} onChange={(event) => update("distanceDone", event.target.value)} /></Field>
-        <Field label="Total race miles"><CalculatorInput className="number-input" type="number" inputMode="decimal" min="0" step="0.01" value={values.totalDistance} onChange={(event) => update("totalDistance", event.target.value)} /></Field>
+        <Field label="Total race miles"><CalculatorInput className="number-input" type="number" inputMode="decimal" min="0" step="0.01" readOnly={Boolean(raceSplit)} value={values.totalDistance} onChange={(event) => update("totalDistance", event.target.value)} /></Field>
         <TimeField label="Current avg pace" value={values.currentPace} onChange={(event) => update("currentPace", event.target.value)} />
-        <TimeField label="Goal pace" value={values.goalPace} onChange={(event) => update("goalPace", event.target.value)} />
+        <TimeField label="Goal pace" value={values.goalPace} readOnly={Boolean(raceSplit)} onChange={(event) => update("goalPace", event.target.value)} />
       </div>
       <TimeHint />
       <button className="primary-button" onClick={() => setCalculated(true)}>Find my catch-up pace</button>
@@ -306,19 +309,44 @@ function PaceCalculator() {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState("recovery");
+  const [activeTab, setActiveTab] = useState(() => new URLSearchParams(window.location.search).get("mode") === "race" ? "race" : "recovery");
+  const [raceSplit, setRaceSplit] = useState(null);
+
+  const loadRaceSplit = (row, race) => {
+    const pace = formatSeconds(row.pace);
+    setRaceSplit({
+      id: row.number,
+      label: row.miles < 0.999999 ? "Finish split" : `Mile ${row.number}`,
+      goalSeconds: race.goalSeconds,
+      distance: race.distance,
+      values: {
+        distanceDone: String(row.start),
+        totalDistance: String(Number(race.distance.toFixed(3))),
+        currentPace: pace,
+        goalPace: pace,
+      },
+    });
+    setActiveTab("recovery");
+    window.scrollTo(0, 0);
+  };
+
   return (
     <main className="app-shell">
       <header className="app-header">
         <p className="brand-kicker">◈ Race pace tools</p>
-        <h1 id="page-title">{activeTab === "recovery" ? <>GET BACK<br /><span>ON PACE</span></> : <>PACE<br /><span>CALCULATOR</span></>}</h1>
-        <p>{activeTab === "recovery" ? "Slowed down? Find your catch-up pace." : "Plan your pace, finish time, and splits."}</p>
+        <h1 id="page-title">{activeTab === "race" ? <>RACE<br /><span>DAY</span></> : activeTab === "recovery" ? <>GET BACK<br /><span>ON PACE</span></> : <>PACE<br /><span>CALCULATOR</span></>}</h1>
+        <p>{activeTab === "race" ? "Lock your goal and take it mile by mile." : activeTab === "recovery" ? "Slowed down? Find your catch-up pace." : "Plan your pace, finish time, and splits."}</p>
       </header>
       <nav className="tool-tabs" aria-label="Pace tools">
-        <button className={activeTab === "recovery" ? "active" : ""} onClick={() => setActiveTab("recovery")}>Back on Pace</button>
-        <button className={activeTab === "calculator" ? "active" : ""} onClick={() => setActiveTab("calculator")}>Pace Calculator</button>
+        <button aria-pressed={activeTab === "recovery"} className={activeTab === "recovery" ? "active" : ""} onClick={() => { setRaceSplit(null); setActiveTab("recovery"); }}>Back on Pace</button>
+        <button aria-pressed={activeTab === "calculator"} className={activeTab === "calculator" ? "active" : ""} onClick={() => setActiveTab("calculator")}>Pace Calculator</button>
+        <button aria-pressed={activeTab === "race"} className={activeTab === "race" ? "active" : ""} onClick={() => setActiveTab("race")}>Race Day</button>
       </nav>
-      {activeTab === "recovery" ? <RecoveryCalculator /> : <PaceCalculator />}
+      {activeTab === "race"
+        ? <RaceDay goalDefault={RECOVERY_DEFAULTS.goalPace} onUseSplit={loadRaceSplit} CalculatorInput={CalculatorInput} TimeField={TimeField} Summary={Summary} />
+        : activeTab === "recovery"
+          ? <RecoveryCalculator key={raceSplit?.id ?? "default"} raceSplit={raceSplit} onReturnToRace={() => setActiveTab("race")} />
+          : <PaceCalculator />}
       <footer>No math. Just run.</footer>
     </main>
   );

@@ -78,3 +78,21 @@ export function generateSplits(distance, paceSeconds) {
   }
   return rows;
 }
+
+export function milePositions(step, distance = 1) {
+  const hundredths = step === "fine" ? 15 : 25;
+  return Array.from({ length: Math.floor(99 / hundredths) }, (_, i) => (i + 1) * hundredths / 100)
+    .filter((position) => distance - position > 1e-9);
+}
+
+export function calculateMileRecovery({ distance, position, currentPace, goalPace }) {
+  if (![distance, position, currentPace, goalPace].every(Number.isFinite)
+      || position < 0 || distance - position <= 1e-9 || currentPace <= 0 || goalPace <= 0) {
+    return { error: "Choose a position before the split ends and enter valid paces." };
+  }
+  const remaining = distance - position;
+  const elapsed = position * currentPace;
+  const target = distance * goalPace;
+  if (elapsed >= target) return { error: "You’ve already passed this split’s target time. Reset at the next marker." };
+  return { remaining, elapsed, target, neededPace: (target - elapsed) / remaining };
+}

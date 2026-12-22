@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import "./App.css";
 import "./raceDay.css";
 import RaceDay from "./RaceDay";
-import { calculatePace, formatSeconds, generateSplits, KM_PER_MILE, parseTimeInput } from "./paceMath";
+import { calculateMileRecovery, milePositions, calculatePace, formatSeconds, generateSplits, KM_PER_MILE, parseTimeInput } from "./paceMath";
 
 import { RACE_PRESETS, matchingPresetKilometers } from "./distancePresets";
 
@@ -90,7 +90,66 @@ function EmptyResult({ text }) {
   return <div className="empty-result"><span aria-hidden="true">⏱</span><p>{text}</p></div>;
 }
 
+function MileRecovery({ raceSplit }) {
+  const distance = raceSplit?.splitDistance ?? 1;
+  const [step, setStep] = useState("quarters");
+  const options = milePositions(step, distance);
+  const [position, setPosition] = useState(() => milePositions("quarters", distance)[0] ?? 0);
+  const [current, setCurrent] = useState(raceSplit?.values.currentPace ?? RECOVERY_DEFAULTS.currentPace);
+  const [goal, setGoal] = useState(RECOVERY_DEFAULTS.goalPace);
+  const [calculated, setCalculated] = useState(false);
+  const update = (setter) => (event) => {
+    setter(event.target.value);
+    setCalculated(false);
+  };
+  const changeStep = (event) => {
+    const next = event.target.value;
+    const choices = milePositions(next, distance);
+    setStep(next);
+    setPosition(choices.includes(position) ? position : (choices[0] ?? 0));
+    setCalculated(false);
+  };
+  const goalPace = raceSplit?.splitPace ?? parseTimeInput(goal);
+  const result = calculated
+    ? calculateMileRecovery({ distance, position, currentPace: parseTimeInput(current), goalPace })
+    : null;
+
+  return <>
+    <p className="race-note">{raceSplit ? raceSplit.label + " · " : ""}Target: {raceSplit?.partial ? "race finish (" + distance.toFixed(3) + " mi split)" : "next mile marker (1 mi split)"}</p>
+    <div className="two-column-fields">
+      <Field label="Position in this split">
+        <select className="number-input recovery-select" value={position} onChange={(event) => { setPosition(Number(event.target.value)); setCalculated(false); }}>
+          <option value={0}>At split start</option>
+          {options.map((choice) => <option key={choice} value={choice}>{choice.toFixed(2)} mi</option>)}
+        </select>
+      </Field>
+      <Field label="Position increments">
+        <select className="number-input recovery-select" value={step} onChange={changeStep}>
+          <option value="quarters">0.25 mi (quarters)</option>
+          <option value="fine">0.15 mi</option>
+        </select>
+      </Field>
+      <TimeField label="Current split avg pace" value={current} onChange={update(setCurrent)} />
+      <TimeField label="Split goal pace" value={raceSplit?.values.goalPace ?? goal} readOnly={Boolean(raceSplit)} onChange={update(setGoal)} />
+    </div>
+    <p className="format-hint">Use your average for this split, including the stop, not your race average.</p>
+    <button className="primary-button" onClick={() => setCalculated(true)}>Find my split catch-up pace</button>
+    <div className={`result-panel ${result?.error ? "result-panel-error" : ""}`} aria-live="polite">
+      {!result && <EmptyResult text="Your needed pace to the marker will appear here" />}
+      {result?.error && <p className="error-message">{result.error}</p>}
+      {result && !result.error && <div className="result-content">
+        <p className="eyebrow">Run the remaining {result.remaining < 0.01 ? result.remaining.toFixed(3) : result.remaining.toFixed(2)} mi at</p>
+        <p className="hero-result">{result.neededPace < 1 ? "<0:01" : formatSeconds(result.neededPace)}</p>
+        <p className="result-unit">per mile</p>
+        <div className="summary-grid"><Summary label="Split elapsed" value={formatSeconds(result.elapsed)} /><Summary label="Split target" value={formatSeconds(result.target)} /></div>
+        {result.neededPace < goalPace && <p className="recovery-note">Faster than goal. Don’t force the pace after a stop.</p>}
+      </div>}
+    </div>
+  </>;
+}
+
 function RecoveryCalculator({ raceSplit, onReturnToRace }) {
+  const [mode, setMode] = useState(raceSplit ? "race" : "mile");
   const [values, setValues] = useState(raceSplit?.values ?? RECOVERY_DEFAULTS);
   const [calculated, setCalculated] = useState(false);
 
@@ -130,6 +189,12 @@ function RecoveryCalculator({ raceSplit, onReturnToRace }) {
   return (
     <section className="calculator-card" aria-labelledby="page-title">
       {raceSplit && <div className="race-context"><p className="race-note">{raceSplit.label} target: {raceSplit.values.goalPace}/mi · Locked finish goal {formatSeconds(raceSplit.goalSeconds)}. Replace the prefilled average with your actual watch pace if it differs.</p><button className="secondary-button" onClick={onReturnToRace}>Back to race plan</button></div>}
+      <div className="segmented-control recovery-scope" role="group" aria-label="Recovery target">
+        <button className={mode === "mile" ? "active" : ""} aria-pressed={mode === "mile"} onClick={() => setMode("mile")}>Current mile</button>
+        <button className={mode === "race" ? "active" : ""} aria-pressed={mode === "race"} onClick={() => setMode("race")}>Whole race</button>
+      </div>
+      <div hidden={mode !== "mile"}><MileRecovery raceSplit={raceSplit} /></div>
+      <div hidden={mode !== "race"}>
       <div className="two-column-fields">
         <Field label="Miles run so far"><CalculatorInput className="number-input" type="number" inputMode="decimal" min="0" step="0.01" value={values.distanceDone} onChange={(event) => update("distanceDone", event.target.value)} /></Field>
         <Field label="Total race miles"><CalculatorInput className="number-input" type="number" inputMode="decimal" min="0" step="0.01" readOnly={Boolean(raceSplit)} value={values.totalDistance} onChange={(event) => update("totalDistance", event.target.value)} /></Field>
@@ -154,6 +219,7 @@ function RecoveryCalculator({ raceSplit, onReturnToRace }) {
             {result.fasterThanGoal && <p className="recovery-note">↑ Faster than goal — ease into it gradually</p>}
           </div>
         )}
+      </div>
       </div>
     </section>
   );
@@ -317,6 +383,9 @@ export default function App() {
     setRaceSplit({
       id: row.number,
       label: row.miles < 0.999999 ? "Finish split" : `Mile ${row.number}`,
+      splitDistance: row.miles,
+      splitPace: row.pace,
+      partial: row.miles < 0.999999,
       goalSeconds: race.goalSeconds,
       distance: race.distance,
       values: {

@@ -43,3 +43,7 @@ export PATH=/tmp/node-v24.21.0-darwin-arm64/bin:$PATH
 That temporary runtime may disappear after a restart or cleanup.
 
 Production dependencies have no reported npm audit advisories. Three moderate development-only findings remain in Capacitor CLI's xcode/uuid dependency chain; npm's proposed forced downgrade was not applied.
+
+### Current-mile recovery
+
+From a locked Race Day split, use **Load pace**, then **Current mile** to aim for the next mile marker (or the finish on a partial split). The selected split supplies its goal pace. Enter the average pace for that split, including time stopped, not your overall race average. Pick a quick position in quarter-mile or 0.15-mile steps. **Whole race** still targets the locked race finish time. In standalone Back on Pace, Current mile starts at 0.25 mi with an editable goal pace and a one-mile target.

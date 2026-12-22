@@ -125,7 +125,7 @@ function MileRecovery({ raceSplit }) {
       </Field>
       <Field label="Position increments">
         <select className="number-input recovery-select" value={step} onChange={changeStep}>
-          <option value="quarters">0.25 mi (quarters)</option>
+          <option value="quarters">0.25 mi</option>
           <option value="fine">0.15 mi</option>
         </select>
       </Field>
